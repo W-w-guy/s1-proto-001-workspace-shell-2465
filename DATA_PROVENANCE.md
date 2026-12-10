@@ -11,7 +11,7 @@
 | 种子 | 不适用（无随机数生成器） |
 | 重跑命令 | `python tools/gen.py` |
 | 产出规模 | 15 帧画板 / 9 项一级导航 / 4 张异常页 / 3 态模板 / 2 种角色 / 3 个虚构人名 / 3 个虚构站点 / 15 张截图 |
-| PII 扫描 | `python tools/pii_scan.py` → `scanned=54 hits=0`（手机号 / 邮箱 / 身份证 / 银行卡 四类正则） |
+| PII 扫描 | `python tools/pii_scan.py` → `scanned=38 hits=0`（手机号 / 邮箱 / 身份证 / 银行卡 四类正则） |
 
 ## 虚构声明
 
