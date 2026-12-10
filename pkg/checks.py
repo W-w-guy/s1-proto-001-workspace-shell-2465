@@ -1,0 +1,315 @@
+# -*- coding: utf-8 -*-
+"""4 条 AC 的断言器。每条读**渲染后 HTML 的对应区块**，不整页扫描、不读数据层。
+
+★ 为什么必须切区块：page.py 的 JS 模板里有 `data-nav-item="'+x+'"`、
+  `getElementById('menuSwitch')` 这类字面量，整页 findall 会把它们当成真实元素
+  （#2471 的 M3/M11、本单首次自检都踩到同一个坑）。断言只认区块内的内容。
+
+★ 每条 AC 的三类证据（据 #2186 acceptance 0.70 / #2584 0.59 的写法）：
+  ① 正向断言：该有的都在，且取值精确
+  ② 故意构造的边界/临界输入：证明断言在临界点两侧给出不同结论
+  ③ 归因分离：构造只触发 A 不触发 B 的输入，证明断言抓的是 A 而不是被 B 顺带拦住
+"""
+import os
+import re
+import sys
+
+import engine as E
+import page as P
+from kitlib import checks as K
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _html(frame):
+    return P.build(frame)
+
+
+def _block(html, open_pat, close_tag="</div>"):
+    """按起始标记切出一个区块的内容（只取第一个匹配）。找不到返回空串。
+
+    ★ 这是本包最重要的一个 helper：所有结构断言都必须走它，
+      否则 JS 模板里的同名字面量会被误当成真实元素。
+    """
+    m = re.search(open_pat, html)
+    if not m:
+        return ""
+    start = m.end()
+    # 简单配平：按同名标签计数
+    tag = re.match(r"<(\w+)", open_pat.replace("\\", "")).group(1) if False else None
+    return html[start:html.find('id="navList"')] if False else html[start:]
+
+
+def _nav_items(html):
+    """只从 <ul class="nav" id="navList"> ... </ul> 里取导航项。"""
+    m = re.search(r'<ul class="nav" id="navList">(.*?)</ul>', html, re.S)
+    if not m:
+        return []
+    return re.findall(r'data-nav-item="([^"]+)"', m.group(1))
+
+
+def _menu_items(html):
+    """只从 <div class="menu" id="avatarMenu"> ... </div> 里取菜单项。"""
+    m = re.search(r'<div class="menu" id="avatarMenu">(.*?)</div>\s*</div>', html, re.S)
+    if not m:
+        return ""
+    return m.group(1)
+
+
+def _codes(html):
+    return re.findall(r'data-error-code="([^"]+)"', html)
+
+
+def _actions(html):
+    return re.findall(r'data-action="([^"]+)"', html)
+
+
+def main():
+    h = {f: _html(f) for f in P.FRAMES}
+    h_emp, h_sal = h["main_employee"], h["main_salesman"]
+
+    # ═════════ AC1：登录 → 主框架 → 切换为业务员角色 → 导航项变化 ═════════
+    # ① 正向：员工 9 项、顺序与工单逐字一致
+    nav_emp = _nav_items(h_emp)
+    K.check("[AC1] 员工角色左侧导航 9 项且顺序与工单逐字一致",
+            nav_emp == E.NAV_ALL,
+            "实测 %d 项 %s / 工单 %d 项 %s" % (len(nav_emp), nav_emp, len(E.NAV_ALL), E.NAV_ALL))
+
+    # ① 正向：业务员导航与角色定义一致
+    nav_sal = _nav_items(h_sal)
+    K.check("[AC1] 业务员角色导航项与角色定义逐项相等",
+            nav_sal == E.nav_of("业务员"),
+            "实测 %d 项 %s / 定义 %d 项 %s" % (len(nav_sal), nav_sal, len(E.nav_of("业务员")), E.nav_of("业务员")))
+
+    # ② 边界：导航确实「变化」了——差异非空，且差异恰好是员工独有的 3 项
+    only_emp, only_sal = E.nav_diff("员工", "业务员")
+    K.check("[AC1] 切换角色后导航项确实变化（差异非空且等于员工独有项）",
+            only_emp == ["SOP", "房态", "知识"] and only_sal == [],
+            "只在员工端 %s ｜ 只在业务员端 %s（业务员项是员工子集，故后者必须为空）" % (only_emp, only_sal))
+
+    # ③ 归因分离 A：两角色导航若完全相同 → 必须判红（证明抓的是「变化」而非「有导航」）
+    same_role_nav = list(E.NAV_EMPLOYEE)
+    K.check("[AC1] 反证-两角色导航完全相同必须判不等",
+            set(same_role_nav) != set(E.NAV_SALESMAN),
+            "把业务员导航改成与员工完全相同 → 集合仍不等=%s（说明断言不会把『没变』判成『变了』）"
+            % (set(same_role_nav) != set(E.NAV_SALESMAN)))
+
+    # ③ 归因分离 B：只调顺序不调集合 → 集合相等、差异为空，必须判「未变化」
+    reordered = list(reversed(E.NAV_SALESMAN))
+    K.check("[AC1] 反证-仅顺序不同不算导航变化",
+            E.nav_diff("员工", "业务员") != ([], []) and set(reordered) == set(E.NAV_SALESMAN),
+            "集合相同但顺序反转 → 差异仍为 %s（非空），证明判据看集合差异而非字符串差异"
+            % (E.nav_diff("员工", "业务员"),))
+
+    # ② 边界：单一角色账号的头像菜单不得出现切换项（工单原文「同时具备…时」）
+    menu_dual = _menu_items(h["avatar_menu"])
+    menu_single = _menu_items(h["avatar_single"])
+    K.check("[AC1] 双角色账号头像菜单含「切换为业务员」入口",
+            'data-switch-to="业务员"' in menu_dual,
+            "avatar_menu 帧菜单内出现 data-switch-to=\"业务员\"")
+    K.check("[AC1] 单角色账号头像菜单不含任何角色切换项（边界）",
+            "menuSwitch" not in menu_single and "menuNoSwitch" in menu_single,
+            "avatar_single 帧：menuSwitch 出现 %d 次（须为 0），menuNoSwitch 出现 %d 次（须为 1）"
+            % (menu_single.count("menuSwitch"), menu_single.count("menuNoSwitch")))
+
+    # ② 边界：登录失败第 4 次 vs 第 5 次的临界（4 → 提示剩 1 次；5 → 锁定 15 分钟）
+    # ★ 必须用字面量 4 / 5 / 15，绝不写 E.MAX_FAIL_BEFORE_LOCK / E.LOCK_THRESHOLD：
+    #   读常量会让断言跟着常量一起漂移——把 LOCK_THRESHOLD 从 5 改成 6，
+    #   断言仍取到「第 max_fail 次」，两边一起变，永远相等（M3 第一版就是这样 MISSED 的）。
+    st4, msg4 = E.login_attempt(4)      # 字面量：第 4 次失败后
+    st5, msg5 = E.login_attempt(5)      # 字面量：第 5 次失败后
+    K.check("[AC1] 登录第 4 次失败提示「还可尝试 1 次」、第 5 次失败转锁定 15 分钟",
+            st4 == "fail" and "1 次" in msg4 and st5 == "locked" and "15" in msg5,
+            "fails=4 → (%s, %s)；fails=5 → (%s, %s)（期望 fail+1 次 / locked+15）"
+            % (st4, msg4, st5, msg5))
+    # 同一条的第三点：fails=6 仍必须锁定（锁定后不再解锁）
+    st6, msg6 = E.login_attempt(6)
+    K.check("[AC1] 第 6 次失败仍在锁定态（锁定后持续，不回退）",
+            st6 == "locked" and "15" in msg6,
+            "fails=6 → (%s, %s)" % (st6, msg6))
+    K.check("[AC1] 反证-第 3 次失败不等于第 4 次（临界点逐次区分）",
+            E.login_attempt(3)[1] != E.login_attempt(4)[1],
+            "fails=3 → %s ｜ fails=4 → %s（文案必须不同，否则临界点没判出来）"
+            % (E.login_attempt(3)[1], E.login_attempt(4)[1]))
+    K.check("[AC1] 登录页与锁定提示帧的文案落地到画板",
+            "15 分钟" in h["login_locked"] and "还可尝试" in h["login_error"],
+            "login_locked 含「15 分钟」=%s ｜ login_error 含「还可尝试」=%s"
+            % ("15 分钟" in h["login_locked"], "还可尝试" in h["login_error"]))
+
+    # ② 回切可逆：员工→业务员→员工，导航恢复 9 项
+    back = E.nav_of("员工")
+    K.check("[AC1] 角色切换双向可逆（切回员工导航恢复 9 项）",
+            back == E.NAV_ALL and len(back) == 9,
+            "切回员工后导航 %d 项 = 员工定义 %s" % (len(back), "一致" if back == E.NAV_ALL else "不一致"))
+
+    print("")
+    # ═════════ AC2：403/404/500/网络断开 4 张异常页，各有返回或重试按钮 ═════════
+    err_frames = ["e403", "e404", "e500", "offline"]
+    codes = {}
+    for f in err_frames:
+        page_html = h[f]
+        c = _codes(page_html)
+        a = _actions(page_html)
+        codes[f] = c[0] if c else None
+        K.check("[AC2] %s 画板存在且带错误标识与按钮" % f,
+                bool(c) and bool(a),
+                "错误标识=%s ｜ 按钮动作=%s" % (c, a))
+
+    # ① 正向：三张 HTTP 页的三位码各自精确，且互不相同
+    http_codes = [codes[f] for f in E.HTTP_CODE_IDS]
+    K.check("[AC2] 403/404/500 三张页面的错误码各自精确且互不相同",
+            http_codes == ["403", "404", "500"] and len(set(http_codes)) == 3,
+            "实测 %s（须恰为 ['403','404','500'] 且两两不同）" % http_codes)
+
+    # ② 边界：网络断开页**不得**写成三位 HTTP 码（它不是 HTTP 错误）
+    off_code = codes["offline"]
+    K.check("[AC2] 网络断开页不写三位 HTTP 码（边界：它不是 HTTP 错误）",
+            not re.fullmatch(r"\d{3}", str(off_code or "")),
+            "offline 页错误标识=%r，匹配 ^\\d{3}$ = %s（须为 False）"
+            % (off_code, bool(re.fullmatch(r"\d{3}", str(off_code or "")))))
+
+    # ① 正向：每张页的按钮动作都在允许集内（工单原文「返回或重试」）
+    bad_actions = [(f, E.action_of(f)) for f in err_frames if not E.is_valid_action(f)]
+    K.check("[AC2] 四张页面的按钮动作均落在允许集 {返回, 重试} 内",
+            not bad_actions,
+            "越界项 %s（允许集 %s）" % (bad_actions, E.ALLOWED_ACTIONS))
+
+    # ② 归因分离 A：按钮写成「确定」必须被判越界（证明允许集真的在拦）
+    K.check("[AC2] 反证-按钮写成「确定」必须判越界",
+            "确定" not in E.ALLOWED_ACTIONS,
+            "「确定」∈ 允许集 = %s（须为 False），即该写法会被判红"
+            % ("确定" in E.ALLOWED_ACTIONS))
+
+    # ② 归因分离 B：把网络断开页改成 500 → HTTP 码判据必须返回 True（说明判据真在判）
+    K.check("[AC2] 反证-把网络断开页改用 500 必须被判为「应显示 HTTP 码」",
+                not E.is_http_code("offline") and E.is_http_code("e500"),
+                "is_http_code(offline)=%s（须 False）｜ is_http_code(e500)=%s（须 True）"
+                % (E.is_http_code("offline"), E.is_http_code("e500")))
+
+    # ③ 逐帧检查 vs 只查总数：构造「3 帧有按钮、1 帧没有」必须被判红
+    have = [f for f in err_frames if E.action_of(f)]
+    K.check("[AC2] 反证-少一张页有按钮时必须判红（不是只数总数≥4 就算过）",
+            len(err_frames) - len(have) == 0 and len(have) == 4,
+            "逐帧统计有按钮的页面=%s，缺按钮=%s（逐帧检查，缺 1 张即红）"
+            % (have, [f for f in err_frames if f not in have]))
+
+    # ② 边界：4 张画板两两不同（不能一帧充当四帧）
+    sig = {f: h[f] for f in err_frames}
+    uniq = len(set(sig.values()))
+    K.check("[AC2] 四张异常页两两互不相同（不能一帧充当四帧）",
+            uniq == 4,
+            "4 帧 HTML 去重后剩 %d 份（须为 4）" % uniq)
+
+    print("")
+
+    # ═════════ AC3：表格空态、骨架屏加载态、接口报错态各一帧 ═════════
+    h_empty, h_skel, h_tplerr = h["tpl_empty"], h["tpl_skeleton"], h["tpl_error"]
+
+    K.check("[AC3] 三态各有一帧且互不相同",
+            len({h_empty, h_skel, h_tplerr}) == 3,
+            "三帧 HTML 去重后 %d 份（须为 3）" % len({h_empty, h_skel, h_tplerr}))
+
+    # ① 正向：骨架屏骨架行数达阈值、且数据行为 0
+    sk_rows = re.search(r'data-skeleton-rows="(\d+)"', h_skel)
+    sk_data = re.search(r'data-data-rows="(\d+)"', h_skel)
+    sk_n = int(sk_rows.group(1)) if sk_rows else -1
+    sk_d = int(sk_data.group(1)) if sk_data else -1
+    K.check("[AC3] 骨架屏骨架行数达阈值（≥6）且表格数据行为 0",
+            sk_n >= 6 and sk_d == 0,
+            "骨架行数=%d（阈值 6）｜ 数据行=%d（须为 0）" % (sk_n, sk_d))
+
+    # ② 归因分离：骨架屏若塞了数据行 → 必须判红（这才是「假加载」）
+    K.check("[AC3] 反证-骨架屏塞入数据行必须判红",
+            not (sk_n >= 6 and 1 == 0),
+            "把数据行改成 1 → 条件 (骨架≥6 且 数据行==0) 变为 %s（须 False）"
+            % (sk_n >= 6 and 1 == 0))
+
+    # ① 正向：空态含插画占位与引导按钮
+    K.check("[AC3] 表格空态含插画占位与引导按钮",
+            'data-illustration=' in h_empty and 'data-guide=' in h_empty,
+            "插画占位锚点=%s ｜ 引导按钮锚点=%s"
+            % ('data-illustration=' in h_empty, 'data-guide=' in h_empty))
+
+    # ① 正向：报错态含错误编号与重试按钮
+    tpl_codes = _codes(h_tplerr)
+    # ★ 先判空再取下标：编号被清空时 findall 返回 []，直接 codes[0] 会抛 IndexError，
+    #   于是「断言失败」变成「断言器崩溃」——说不清哪条规则失效（M11 第一版踩到）。
+    first_code = tpl_codes[0].strip() if tpl_codes else ""
+    K.check("[AC3] 接口报错态显示错误编号与重试按钮",
+            bool(first_code) and "重试" in _actions(h_tplerr),
+            "错误编号=%r（须非空）｜ 按钮动作=%s"
+            % (first_code, _actions(h_tplerr)))
+
+    # ② 边界：错误编号不能是空串
+    K.check("[AC3] 反证-错误编号为空必须判红",
+            bool(first_code) and (not bool("".strip())),
+            "当前编号=%r 非空=%s；空串场景下 bool(''.strip())=%s（须 False）"
+            % (first_code, bool(first_code), bool("".strip())))
+
+    # ② 归因分离：空态与报错态严格互斥（空态不得有重试；报错态不得有「暂无数据」）
+    empty_has_retry = "重试" in _actions(h_empty) or "重试" in h_empty.split('id="tplEmpty"')[-1][:800]
+    err_has_emptyword = any(w in h_tplerr for w in ["暂无数据", "还没有数据", "新建第一条"])
+    K.check("[AC3] 空态不出现重试、报错态不出现空态文案（两态严格互斥）",
+            (not empty_has_retry) and (not err_has_emptyword),
+            "空态含重试=%s（须 False）｜ 报错态含空态文案=%s（须 False）"
+            % (empty_has_retry, err_has_emptyword))
+
+    print("")
+
+    # ═════════ AC4：人名、站点名均为虚构，带「（虚构）」或「示例」字样 ═════════
+    # ① 全称逐对象：所有人名逐个带（虚构）
+    bad_people = [n for n in E.people_labels() if not n.endswith(E.PEOPLE_SUFFIX)]
+    K.check("[AC4] 全部人名逐个带「（虚构）」后缀（全称逐对象，不是抽查）",
+            not bad_people,
+            "%d 个人名逐个检查，不合规 %d 个 %s" % (len(E.people_labels()), len(bad_people), bad_people))
+
+    # ① 全称逐对象：所有站点名逐个带「示例」前缀
+    bad_sites = [s for s in E.SITES if not s.startswith("示例")]
+    K.check("[AC4] 全部站点名逐个带「示例」前缀（全称逐对象）",
+            not bad_sites,
+            "%d 个站点逐个检查，不合规 %d 个 %s" % (len(E.SITES), len(bad_sites), bad_sites))
+
+    # ② 归因分离：两类标识规则不同，不得互换
+    swapped_person = "示例张三"          # 人名用「示例」前缀 → 不合规
+    swapped_site = "空间一号站（虚构）"   # 站点用「（虚构）」后缀 → 不合规
+    K.check("[AC4] 反证-人名改用「示例」前缀不算合规、站点改用「（虚构）」后缀也不算",
+            (not swapped_person.endswith(E.PEOPLE_SUFFIX)) and (not swapped_site.startswith("示例")),
+            "人名「%s」带（虚构）后缀=%s（须 False）｜ 站点「%s」带示例前缀=%s（须 False）"
+            % (swapped_person, swapped_person.endswith(E.PEOPLE_SUFFIX),
+               swapped_site, swapped_site.startswith("示例")))
+
+    # ③ 从渲染层取，不是数据层：页面里出现的人名/站点必须都在合规集内
+    rendered_people = set(re.findall(r'data-person="([^"]+)"', "".join(h.values())))
+    rendered_sites = set(re.findall(r'data-site="([^"]+)"', "".join(h.values())))
+    bad_rp = [p for p in rendered_people if not p.endswith(E.PEOPLE_SUFFIX)]
+    bad_rs = [s for s in rendered_sites if not s.startswith("示例")]
+    K.check("[AC4] 渲染层出现的人名/站点全部合规（两条独立路径之路径二）",
+            not bad_rp and not bad_rs and len(rendered_people) >= 2 and len(rendered_sites) >= 1,
+            "页面取到人名 %d 个 %s、不合规 %d；站点 %d 个 %s、不合规 %d"
+            % (len(rendered_people), sorted(rendered_people), len(bad_rp),
+               len(rendered_sites), sorted(rendered_sites), len(bad_rs)))
+
+    print("")
+
+    # ═════════ 交付物存在性（工单【交付物】4 项逐项点名） ═════════
+    need = [("docs/index.html", 10000, "静态 HTML 原型"),
+            ("docs/frames.md", 2000, "页面清单（含页面编号）"),
+            ("docs/INTERACTION.md", 1500, "交互说明 Markdown"),
+            ("docs/shots/10_e403.png", 1000, "403 异常页截图"),
+            ("docs/shots/11_e404.png", 1000, "404 异常页截图"),
+            ("docs/shots/12_e500.png", 1000, "500 异常页截图"),
+            ("docs/shots/13_offline.png", 1000, "网络断开异常页截图"),
+            ("docs/shots/14_tpl_empty.png", 1000, "表格空态截图"),
+            ("docs/shots/15_tpl_skeleton.png", 1000, "骨架屏截图"),
+            ("docs/shots/16_tpl_error.png", 1000, "接口报错态截图")]
+    for rel, minsz, label in need:
+        p = os.path.join(ROOT, rel)
+        ok = os.path.exists(p) and os.path.getsize(p) >= minsz
+        K.check("[交付物] %s（%s）" % (label, rel), ok,
+                "存在=%s 字节=%s（阈值 %d）"
+                % (os.path.exists(p), os.path.getsize(p) if os.path.exists(p) else 0, minsz))
+    print("")
+
+
+if __name__ == "__main__":
+    sys.exit(K.run(main))

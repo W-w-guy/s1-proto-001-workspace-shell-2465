@@ -1,0 +1,5 @@
+# 全仓文本一律 LF：买家在 Linux clone 后要能通过 SHA256SUMS 校验。
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.zip binary

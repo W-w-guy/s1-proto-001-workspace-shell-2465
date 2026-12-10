@@ -1,0 +1,6 @@
+category_id,category,example_ids
+AC1,AC1 登录→主框架→角色切换→导航变化,login login_error login_locked main_employee main_salesman avatar_menu avatar_single
+AC2,AC2 四张异常页,e403 e404 e500 offline
+AC3,AC3 三态模板,tpl_empty tpl_skeleton tpl_error
+AC4,AC4 人名站点虚构标识,main_employee main_salesman avatar_menu expired
+OTHER,其他（导航折叠等）,nav_collapsed
