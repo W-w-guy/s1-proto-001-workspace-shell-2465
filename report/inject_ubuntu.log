@@ -1,0 +1,13 @@
+[OK] 原件必须全绿 rc=0
+[ OK ] I01 删除主原型 index.html -> 被抓到（1 条 FAIL）  [FAIL] [交付物] 静态 HTML 原型（docs/index.html） 存在=False 字节=0（阈值 10000）
+[ OK ] I02 删除页面清单 frames.md -> 被抓到（1 条 FAIL）  [FAIL] [交付物] 页面清单（含页面编号）（docs/frames.md） 存在=False 字节=0（阈值 2000）
+[ OK ] I03 删除交互说明 INTERACTION.md -> 被抓到（1 条 FAIL）  [FAIL] [交付物] 交互说明 Markdown（docs/INTERACTION.md） 存在=False 字节=0（阈值 1500）
+[ OK ] I04 删除 403 异常页截图 -> 被抓到（1 条 FAIL）  [FAIL] [交付物] 403 异常页截图（docs/shots/10_e403.png） 存在=False 字节=0（阈值 1000）
+[ OK ] I05 删除骨架屏截图 -> 被抓到（1 条 FAIL）  [FAIL] [交付物] 骨架屏截图（docs/shots/15_tpl_skeleton.png） 存在=False 字节=0（阈值 1000）
+[ OK ] I06 把网络断开截图截成 10 字节（空壳产物） -> 被抓到（1 条 FAIL）  [FAIL] [交付物] 网络断开异常页截图（docs/shots/13_offline.png） 存在=True 字节=10（阈值 1000）
+[ OK ] I07 把 index.html 截成 200 字节（体积不足） -> 被抓到（1 条 FAIL）  [FAIL] [交付物] 静态 HTML 原型（docs/index.html） 存在=True 字节=200（阈值 10000）
+[ OK ] I08 取值 helper _nav_items 恒返回员工满载导航（检查器失明） -> 被抓到（1 条 FAIL）  [FAIL] [AC1] 业务员角色导航项与角色定义逐项相等 实测 9 项 ['会员', 'SOP', '商机', '知识', '线索', '招商', '报价', '房态', '业
+[ OK ] I09 取值 helper _codes 恒返回 ['403']（检查器失明） -> 被抓到（2 条 FAIL）  [FAIL] [AC2] 403/404/500 三张页面的错误码各自精确且互不相同 实测 ['403', '403', '403']（须恰为 ['403','404','500'
+[ OK ] I10 取值 helper _actions 恒返回 ['返回']（检查器失明） -> 被抓到（1 条 FAIL）  [FAIL] [AC3] 接口报错态显示错误编号与重试按钮 错误编号='E-TBL-500'（须非空）｜ 按钮动作=['返回']
+[ OK ] 交付树只读校验（注入全程不得改动交付树）差异=0 []
+INJECT SUMMARY  抓到 10/10，未抓 0，失效 0
