@@ -36,6 +36,17 @@ INJECTIONS = [
      "pkg/checks.py", "t", "BLIND_CODES", "检查器失明"),
     ("I10", "取值 helper _actions 恒返回 ['返回']（检查器失明）",
      "pkg/checks.py", "t", "BLIND_ACTIONS", "检查器失明"),
+    # ── 以下四条对应 #2465 退回 blocker：「16 帧只在引擎里、包里只有登录页」 ──
+    ("I11", "删除主框架帧 docs/frames/f_main_employee.html（点击链第 2 段目标）",
+     "docs/frames/f_main_employee.html", "d", "", "产物缺失"),
+    ("I12", "删除 403 异常页帧 docs/frames/f_e403.html（异常页只剩截图）",
+     "docs/frames/f_e403.html", "d", "", "产物缺失"),
+    ("I13", "把报错态帧截成 200 字节（空壳帧，名字在但打不开）",
+     "docs/frames/f_tpl_error.html", "z", "200", "空壳产物"),
+    ("I14", "把 index.html 的点击链目标改成不存在的帧（死链接）",
+     "docs/index.html", "r", "goFrame('main_salesman')|||goFrame('main_salesman_x')", "死链接"),
+    ("I15", "删除一帧 + 让 _deliver_frames 恒报全在（复合：证明有第二条独立路径）",
+     "pkg/checks.py", "td", "BLIND_FRAMES", "检查器失明"),
 ]
 
 BLIND_PATCH = {
@@ -46,6 +57,10 @@ BLIND_PATCH = {
                     "def _codes(html):\n    return ['403']  # 注入：恒返回 403\n    return re.findall"),
     "BLIND_ACTIONS": ("def _actions(html):\n    return re.findall",
                       "def _actions(html):\n    return ['返回']  # 注入：恒返回『返回』\n    return re.findall"),
+    # 恒报「16 帧都在」= 把逐帧存在性检查变成恒真，删掉任何帧都发现不了
+    "BLIND_FRAMES": ("def _deliver_frames():\n    out = {}\n",
+                     "def _deliver_frames():\n    return {f: os.path.join(FRAMES_DIR, 'f_%s.html' % f)"
+                     "\n                  for f in P.FRAMES}  # 注入：恒返回全部帧\n    out = {}\n"),
 }
 
 
@@ -106,6 +121,25 @@ def main():
                 raw = open(fp, "rb").read()[:target]
                 open(fp, "wb").write(raw)
                 changed = len(raw) == target
+        elif how == "r":
+            old_s, new_s = item[4].split("|||")
+            if os.path.exists(fp):
+                src = open(fp, encoding="utf-8").read()
+                if old_s in src:
+                    open(fp, "w", encoding="utf-8", newline="\n").write(
+                        src.replace(old_s, new_s, 1))
+                    changed = True
+        elif how == "td":
+            victim = os.path.join(cand, "docs", "frames", "f_e403.html")
+            if os.path.exists(victim):
+                os.remove(victim)
+            marker = item[4]
+            old, new = BLIND_PATCH[marker]
+            if os.path.exists(fp):
+                src = open(fp, encoding="utf-8").read()
+                if old in src:
+                    open(fp, "w", encoding="utf-8", newline="\n").write(src.replace(old, new, 1))
+                    changed = True
         elif how == "t":
             marker = item[4]
             old, new = BLIND_PATCH[marker]

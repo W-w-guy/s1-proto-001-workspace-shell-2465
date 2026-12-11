@@ -39,56 +39,78 @@ CLICK_STEPS = [
 
 
 def _clickflow(index, outdir):
-    """真浏览器走完 AC1 的四段点击流，逐步截图并逐步断言。"""
+    """真浏览器从 docs/index.html 出发，靠**真实点击跳转**走完 AC1 四段点击流。
+
+    ★ 与首版的差别（退原始意见点名）：首版用 pg.set_content(P.build(...)) 直接换 HTML，
+      等于把点击流做成构建期渲染 —— 交付的原型上点不动。现在每一步都是 pg.click
+      之后等真实跳转，URL 必须变成 frames/f_xxx.html，否则该步判失败。
+    """
     try:
         from playwright.sync_api import sync_playwright
     except Exception as e:
         return [(n, False, "UNAVAILABLE: 无 playwright（%s）" % e) for n, _, _, _ in CLICK_STEPS]
+
+    rootdir = os.path.dirname(os.path.abspath(index)).replace("\\", "/")
+
+    def rel_url(pg):
+        u = pg.url.replace("\\", "/")
+        return u.split("/docs/")[-1] if "/docs/" in u else u
+
     out = []
     try:
         with sync_playwright() as p:
             b = p.chromium.launch(headless=True)
             pg = b.new_page(viewport={"width": 1440, "height": 900})
-            pg.goto("file:///" + os.path.abspath(index).replace("\\", "/"))
-            pg.wait_for_timeout(200)
+            pg.goto("file:///" + rootdir + "/index.html")
+            pg.wait_for_timeout(250)
 
-            # 第 1 步：登录页 —— 两种入口都在
-            tabs = pg.eval_on_selector_all("#loginTabs .tab", "els => els.map(e=>e.textContent.trim())")
+            # 第 1 步：登录页 —— 两种入口 + 图形验证码
+            tabs = pg.eval_on_selector_all("#loginTabs .tab",
+                                           "els => els.map(e=>e.textContent.trim())")
             has_cap = pg.query_selector("#capImg") is not None
             pg.screenshot(path=os.path.join(outdir, "s1_login.png"))
             out.append((CLICK_STEPS[0][0], len(tabs) == 2 and has_cap,
-                        "登录入口=%s（须 2 个）｜ 图形验证码=%s" % (tabs, has_cap)))
+                        "入口=%s（须 2 个）｜ 验证码=%s ｜ 帧=%s"
+                        % (tabs, has_cap, rel_url(pg))))
 
-            # 第 2 步：进入主框架（员工角色）
-            pg.evaluate("() => { document.body.classList.add('force-main'); }")
-            pg.set_content(P.build("main_employee"))
-            pg.wait_for_timeout(200)
+            # 第 2 步：真点「登录」→ 必须跳到 frames/f_main_employee.html
+            pg.eval_on_selector("#btnLogin", "e => e.click()")
+            pg.wait_for_url("**/frames/f_main_employee.html", timeout=8000)
+            pg.wait_for_timeout(300)
+            u2 = rel_url(pg)
             nav1 = pg.eval_on_selector_all("#navList [data-nav-item]",
                                            "els => els.map(e=>e.getAttribute('data-nav-item'))")
             pg.screenshot(path=os.path.join(outdir, "s2_main.png"), full_page=True)
-            out.append((CLICK_STEPS[1][0], len(nav1) == 9,
-                        "员工角色导航 %d 项 %s（须 9 项）" % (len(nav1), nav1)))
+            out.append((CLICK_STEPS[1][0],
+                        u2.endswith("frames/f_main_employee.html") and len(nav1) == 9,
+                        "点登录后 URL=%s（须 frames/f_main_employee.html）｜ 导航 %d 项 %s"
+                        % (u2, len(nav1), nav1)))
 
-            # 第 3 步：打开头像菜单（双角色账号 → 有切换项）
-            pg.set_content(P.build("avatar_menu"))
-            pg.wait_for_timeout(200)
-            sw = pg.query_selector("#menuSwitch")
-            pg.screenshot(path=os.path.join(outdir, "s3_switch.png"), full_page=True)
-            out.append((CLICK_STEPS[2][0], sw is not None,
-                        "头像菜单出现切换项=%s（双角色账号必须出现）" % (sw is not None)))
-
-            # 第 4 步：真点「切换为业务员」，导航项必须变化
-            before = pg.get_attribute("body", "data-nav-count")
-            pg.click("#menuSwitch")
+            # 第 3 步：真点头像 → 必须跳到 frames/f_avatar_menu.html
+            pg.eval_on_selector("#avatar", "e => e.click()")
+            pg.wait_for_url("**/frames/f_avatar_menu.html", timeout=8000)
             pg.wait_for_timeout(300)
+            u3 = rel_url(pg)
+            sw = pg.query_selector("#menuSwitch") is not None
+            pg.screenshot(path=os.path.join(outdir, "s3_switch.png"), full_page=True)
+            out.append((CLICK_STEPS[2][0],
+                        u3.endswith("frames/f_avatar_menu.html") and sw,
+                        "点头像后 URL=%s（须 f_avatar_menu.html）｜ 切换项存在=%s" % (u3, sw)))
+
+            # 第 4 步：真点「切换为业务员」→ main_salesman，导航项必须变化
+            pg.eval_on_selector("#menuSwitch", "e => e.click()")
+            pg.wait_for_url("**/frames/f_main_salesman.html", timeout=8000)
+            pg.wait_for_timeout(300)
+            u4 = rel_url(pg)
             nav2 = pg.eval_on_selector_all("#navList [data-nav-item]",
                                            "els => els.map(e=>e.getAttribute('data-nav-item'))")
-            after = pg.get_attribute("body", "data-nav-count")
             pg.screenshot(path=os.path.join(outdir, "s4_nav_changed.png"), full_page=True)
-            diff = set(nav1) - set(nav2)
-            out.append((CLICK_STEPS[3][0], len(nav2) == 6 and len(diff) == 3,
-                        "点击后导航 %d 项 %s ｜ 减少的项 %s（须 6 项、减 3 项）"
-                        % (len(nav2), nav2, sorted(diff))))
+            diff = sorted(set(nav1) - set(nav2))
+            out.append((CLICK_STEPS[3][0],
+                        u4.endswith("frames/f_main_salesman.html") and len(nav2) == 6
+                        and len(diff) == 3,
+                        "切换后 URL=%s ｜ 导航 %d 项 %s ｜ 减少 %s（须 6 项、减 3 项）"
+                        % (u4, len(nav2), nav2, diff)))
             b.close()
     except Exception as e:
         return out + [(n, False, "ERROR: %s: %s" % (type(e).__name__, e))
@@ -120,7 +142,7 @@ def write_extras(docs):
 
     shotdir = os.path.join(docs, "shots")
     os.makedirs(shotdir, exist_ok=True)
-    tmpdir = os.path.join(docs, "_frames")
+    tmpdir = os.path.join(docs, "frames")   # ★ 进交付包：每帧一个独立 HTML，断网双击可开
     os.makedirs(tmpdir, exist_ok=True)
 
     jobs = []
@@ -157,9 +179,11 @@ def write_extras(docs):
 
     # frames.md：页面清单（工单【交付物】点名）
     L = ["# 工作台外壳原型 · 页面清单（含页面编号）", "",
-         "> 共 16 帧画板，1440×900，中保真灰度线框。可点击原型 `index.html`，",
-         "> 断网双击即可打开；画板切换用查询参数 `?frame=xxx`。", "",
-         "## 页面清单", ""]
+         "> 共 16 帧画板，1440×900，中保真灰度线框。",
+         "> 每帧一个独立 HTML，位于 `docs/frames/f_<帧名>.html`，断网双击即可打开；",
+         "> 也可用 `docs/index.html?frame=<帧名>` 直接打开任意帧（查询参数切换已实现）；",
+         "> 从 `index.html` 出发的点击链全部是真跳转：登录 → 主框架 → 点头像 → 切换为业务员。",
+         "", "## 页面清单", ""]
     L += T.grid(["序号", "页面编号", "画板名称", "路由", "角色", "异常码", "截图"],
                 [[i + 1, f["frame_id"], f["frame_title"], f["route"], f["role"],
                   f["error_code"] or "—", "shots/%s" % png]

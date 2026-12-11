@@ -223,6 +223,38 @@ def _expired():
 
 
 JS = r"""
+// ═══════════ 画板切换：16 帧各一个独立 HTML（docs/frames/f_*.html），
+// 相对路径引用 → 断网双击 index.html 也能逐帧跳转打开 ═══════════
+function __fb(){
+  // 当前页在 docs/ 还是在 docs/frames/ 下 —— 决定相对路径前缀，
+  // 否则从 frames/f_x.html 里再跳会变成 frames/frames/f_y.html（ERR_FILE_NOT_FOUND）
+  return /\/frames\//.test(location.pathname) ? '' : 'frames/';
+}
+function goFrame(f){
+  if(!f || !/^[a-z0-9_]+$/.test(f)) return;
+  location.href = __fb() + 'f_' + f + '.html';
+}
+// 文档承诺的切换方式：index.html?frame=xxx —— 这里是真实现，不是文案
+(function(){
+  var m = /[?&]frame=([a-z0-9_]+)/i.exec(location.search || '');
+  if(!m) return;
+  var want = m[1].toLowerCase();
+  var cur = (window.__DATA__ && window.__DATA__.frame) || '';
+  if(want !== cur){ location.replace(__fb() + 'f_' + want + '.html'); }
+})();
+// 画板索引下拉：任意一帧直达（异常页/三态也在这里能打开）
+var fj = document.getElementById('frameJump');
+if(fj){ fj.addEventListener('change', function(){ goFrame(fj.value); }); }
+// 头像点击 → 头像菜单帧
+var av = document.getElementById('avatar');
+if(av){ av.style.cursor='pointer';
+  av.addEventListener('click', function(ev){
+    // ★ 菜单在 #avatar 内部：点菜单项会冒泡到这里，若不放行就变成
+    //   「点切换角色 → 先跳回头像菜单帧 → 260ms 后的切角色跳转被卸载吞掉」
+    if(ev.target && ev.target.closest && ev.target.closest('#avatarMenu')) return;
+    setTimeout(function(){ goFrame('avatar_menu'); }, 120);
+  }); }
+
 // 登录入口切换
 document.querySelectorAll('#loginTabs .tab').forEach(function(t){
   t.addEventListener('click',function(){
@@ -246,6 +278,7 @@ function bindSwitch(){
       document.body.setAttribute('data-switched-to', to);
       var nav=document.getElementById('sideNav');
       if(nav){ nav.setAttribute('data-role', to); }
+      setTimeout(function(){ goFrame('main_salesman'); }, 260);
       // 按新角色重建导航项
       var ul=document.getElementById('navList');
       if(ul && window.__DATA__ && window.__DATA__.navByRole){
@@ -269,6 +302,7 @@ if(fold){ fold.addEventListener('click',function(){
   nav.setAttribute('data-collapsed', c?'0':'1');
   nav.classList.toggle('collapsed');
   document.body.setAttribute('data-collapsed', c?'0':'1');
+  setTimeout(function(){ goFrame('nav_collapsed'); }, 200);
 });}
 
 // 登录按钮
@@ -276,10 +310,30 @@ var bl=document.getElementById('btnLogin');
 if(bl){ bl.addEventListener('click',function(){
   var m=document.getElementById('loginMsg');
   if(m){ document.body.setAttribute('data-login-state', m.getAttribute('data-login-state')); }
+  document.body.setAttribute('data-login-clicked','1');
+  setTimeout(function(){ goFrame('main_employee'); }, 220);
 });}
 
 if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',bindSwitch);}else{bindSwitch();}
 """
+
+
+
+def _framebar(cur):
+    """画板索引条：任何一帧都能从 index.html 下拉直达，也可 ?frame=xxx 直开。"""
+    L = ['<div class="framebar" id="frameJumpBar" data-frame-count="%d">' % len(FRAMES),
+         '<span class="fb-l">画板索引</span>',
+         '<select id="frameJump" data-cur="%s">' % H.esc(cur)]
+    for i, f in enumerate(FRAMES, 1):
+        L.append('<option value="%s"%s>%02d %s</option>'
+                 % (H.esc(f), " selected" if f == cur else "", i,
+                    H.esc(FRAME_TITLE.get(f, f))))
+    L.append("</select>")
+    L.append('<span class="fb-r">当前帧 <b data-cur-frame="%s">%s</b>'
+             ' ｜ 直开任意帧：<code>index.html?frame=xxx</code></span>'
+             % (H.esc(cur), H.esc(cur)))
+    L.append("</div>")
+    return "\n".join(L)
 
 
 def build(frame="login"):
@@ -291,9 +345,9 @@ def build(frame="login"):
     switchable = E.can_switch(account)
 
     if frame in ("login", "login_error", "login_locked"):
-        body = ['<div class="wrap-login">', _login(frame), "</div>"]
+        body = [_framebar(frame), '<div class="wrap-login">', _login(frame), "</div>"]
     else:
-        body = ['<div class="shell" data-frame="%s">' % H.esc(frame),
+        body = [_framebar(frame), '<div class="shell" data-frame="%s">' % H.esc(frame),
                 _nav(role, collapsed),
                 '<div class="main">',
                 _topbar(account, role, menu_open, switchable),
@@ -312,6 +366,13 @@ def build(frame="login"):
 
 
 CSS = """
+.framebar{display:flex;align-items:center;gap:10px;padding:7px 14px;background:#0b1220;
+border-bottom:1px solid #334155;font-size:12px;color:#94a3b8}
+.framebar select{background:#16213b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;
+padding:4px 8px;font-size:12px;max-width:520px}
+.framebar .fb-r{margin-left:auto;color:#64748b}
+.framebar code{background:#16213b;border:1px solid #334155;border-radius:4px;padding:1px 5px;
+color:#93c5fd}
 .wrap-login{min-height:100vh;display:flex;align-items:center;justify-content:center}
 .login-box{width:380px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:26px}
 .brand{font-size:20px;font-weight:600;margin-bottom:4px}

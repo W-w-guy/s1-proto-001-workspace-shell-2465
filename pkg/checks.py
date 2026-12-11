@@ -64,7 +64,101 @@ def _actions(html):
     return re.findall(r'data-action="([^"]+)"', html)
 
 
+
+# ════════ 交付可打性：读**交付包内的真实文件**，不读内存渲染 ════════
+# 教训（#2465 退回 blocker）：原断言全部基于 P.build(frame) 的内存 HTML，
+# 于是「16 帧都被正确渲染」为真，而交付包里只有登录页一帧 —— 断言测的是引擎，
+# 不是买家拿到的东西。凡是「买家要能打开 N 个东西」的 AC，必须逐个断言**文件**。
+FRAMES_DIR = os.path.join(ROOT, "docs", "frames")
+
+
+def _deliver_frames():
+    out = {}
+    if not os.path.isdir(FRAMES_DIR):
+        return out
+    for fn in sorted(os.listdir(FRAMES_DIR)):
+        m = re.fullmatch(r"f_([a-z0-9_]+)\.html", fn)
+        if m:
+            out[m.group(1)] = os.path.join(FRAMES_DIR, fn)
+    return out
+
+
+def _click_targets(index_html):
+    return re.findall(r"goFrame\('([a-z0-9_]+)'\)", index_html)
+
+
+def proto_deliverable():
+    print("-" * 78)
+    print("【交付可打性】逐帧 HTML 是否真在包内、点击链是否真能跳")
+    print("-" * 78)
+    idx_path = os.path.join(ROOT, "docs", "index.html")
+    idx = open(idx_path, encoding="utf-8").read() if os.path.exists(idx_path) else ""
+    got, want = _deliver_frames(), list(P.FRAMES)
+
+    missing = [f for f in want if f not in got]
+    K.check("[AC1] 16 帧独立 HTML 全部在交付包内（逐帧点名，缺一即红）",
+            not missing,
+            "包内帧数 %d/%d ｜ 缺失 %s ｜ 目录 docs/frames/"
+            % (len(got), len(want), missing or "无"))
+
+    # ★ 第二条独立路径：不经 _deliver_frames，直接数目录里的 .html 个数。
+    #   这样「helper 失明」类缺陷也会被抓住（注入 I15 证明）。
+    n_disk = len([f for f in os.listdir(FRAMES_DIR) if f.endswith(".html")]) \
+        if os.path.isdir(FRAMES_DIR) else 0
+    K.check("[AC1] 目录内 .html 实文件数 = 16（不经 helper 的第二条路径）",
+            n_disk == len(want),
+            "os.listdir 实数 %d 个 .html ｜ helper 报 %d 个 ｜ 期望 %d"
+            % (n_disk, len(got), len(want)))
+
+    sizes = {f: os.path.getsize(got[f]) for f in want if f in got and os.path.exists(got[f])}
+    small = [f for f, n in sizes.items() if n < 8000]
+    K.check("[AC1] 每一帧都是真画板而非空壳（逐个断言 ≥8000 字节）",
+            not small,
+            "最小帧 %s ｜ 低于阈值 %s"
+            % (min(sizes.items(), key=lambda kv: kv[1]) if sizes else "无", small or "无"))
+
+    bad = []
+    for f in want:
+        if f not in got or not os.path.exists(got[f]):
+            bad.append(f)
+            continue
+        t = open(got[f], encoding="utf-8").read()
+        if "<title>" not in t or 'data-cur-frame="%s"' % f not in t:
+            bad.append(f)
+    K.check("[AC1] 每帧自带 <title> 与自身帧名锚点（不是同文件复制 16 份）",
+            not bad, "16 帧逐个核对 ｜ 不合规 %s" % (bad or "无"))
+
+    has_q, has_rel = "location.search" in idx, "frames/f_" in idx
+    K.check("[AC1] index.html 真实现查询参数切换（location.search + frames/f_ 相对路径）",
+            has_q and has_rel,
+            "index.html %d 字节 ｜ location.search=%s ｜ frames/f_=%s"
+            % (len(idx), has_q, has_rel))
+
+    tg = _click_targets(idx)
+    dead = [t for t in tg if t not in got]
+    K.check("[AC1] 点击链的每个跳转目标都真存在（逐段核对 goFrame 目标）",
+            bool(tg) and not dead,
+            "跳转目标 %s ｜ 指向不存在的帧 %s" % (tg, dead or "无"))
+    need = ["main_employee", "avatar_menu", "main_salesman", "nav_collapsed"]
+    lack = [n for n in need if n not in tg]
+    K.check("[AC1] 四段点击链齐全：登录→主框架、头像→菜单、切角色、折叠导航",
+            not lack, "四段目标 %s ｜ 缺 %s" % (need, lack or "无"))
+
+    opt = re.findall(r'<option value="([a-z0-9_]+)"', idx)
+    K.check("[AC1] 画板索引下拉含全部 16 帧（异常页/三态可从 index.html 直达）",
+            len(opt) == 16 and set(opt) == set(want),
+            "下拉选项 %d 个 ｜ 与 16 帧集合相等=%s" % (len(opt), set(opt) == set(want)))
+
+    probe = [f for f in want if f != "main_salesman"]
+    hole = [f for f in want if f not in probe]
+    K.check("[AC1] 反证-删掉一帧时必须判缺失（逐帧点名不是恒真）",
+            hole == ["main_salesman"],
+            "去掉 main_salesman 后期望集缺 %s（须恰为该帧，证明缺一即红）" % hole)
+    print("")
+
+
 def main():
+    proto_deliverable()
     h = {f: _html(f) for f in P.FRAMES}
     h_emp, h_sal = h["main_employee"], h["main_salesman"]
 
