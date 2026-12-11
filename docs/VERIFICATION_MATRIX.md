@@ -8,7 +8,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 断言总数 | **44**（PASS 44 / FAIL 0） |
+| 断言总数 | **53**（PASS 53 / FAIL 0） |
 | 变异测试 | **14 处**（改坏引擎口径，每处必须让 verify 变红） |
 | 注入测试 | **10 处**（改坏交付物 + 3 处让检查器失明） |
 | 双平台 | Windows + Ubuntu 各跑一遍，读数一致 |
@@ -59,6 +59,12 @@
 | I08 | 取值 helper _nav_items 恒返回员工满载导航（检查器失明） | 检查器失明 | verify 必须变红 |
 | I09 | 取值 helper _codes 恒返回 ['403']（检查器失明） | 检查器失明 | verify 必须变红 |
 | I10 | 取值 helper _actions 恒返回 ['返回']（检查器失明） | 检查器失明 | verify 必须变红 |
+| I11 | 删除主框架帧 docs/frames/f_main_employee.html（点击链第 2 段目标） | 产物缺失 | verify 必须变红 |
+| I12 | 删除 403 异常页帧 docs/frames/f_e403.html（异常页只剩截图） | 产物缺失 | verify 必须变红 |
+| I13 | 把报错态帧截成 200 字节（空壳帧，名字在但打不开） | 空壳产物 | verify 必须变红 |
+| I14 | 把 index.html 的点击链目标改成不存在的帧（死链接） | 检查器失明 | verify 必须变红 |
+| I15 | 删除一帧 + 让 _deliver_frames 恒报全在（复合：证明有第二条独立路径） | — | verify 必须变红 |
+| I16 | 删掉 index.html 的 ?frame= 查询参数实现（退回『frame 硬编码 login』） | — | verify 必须变红 |
 
 > **「检查器失明」型是最重要的一类**：把取值 helper 改成恒返回期望值后，
 > 正向断言全部失效；只有「另一条断言」或「冗余保护」才能发现。
@@ -89,7 +95,7 @@
 
 ```
 python tools/gen.py        # 生成 docs/ 下全部交付物 + 16 张截图 + 4 帧点击流
-python tools/verify.py     # 44 条断言，任何一条失败即非零退出
+python tools/verify.py     # 53 条断言，任何一条失败即非零退出
 python -m pytest tests -q  # 用例逐条比对 CSV 期望值
 python tools/mutate.py     # 14 处变异，每处必须让 verify 变红
 python tools/inject.py     # 10 处注入（含 3 处检查器失明），每处必须让 verify 变红

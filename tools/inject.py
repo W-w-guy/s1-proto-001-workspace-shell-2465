@@ -47,6 +47,11 @@ INJECTIONS = [
      "docs/index.html", "r", "goFrame('main_salesman')|||goFrame('main_salesman_x')", "死链接"),
     ("I15", "删除一帧 + 让 _deliver_frames 恒报全在（复合：证明有第二条独立路径）",
      "pkg/checks.py", "td", "BLIND_FRAMES", "检查器失明"),
+    # ── 退回项原样复现：买家实测 docs/index.html 把 frame 硬编码成 login、
+    #    全文件无 location.search，于是 ?frame= 与整条点击链都不成立。
+    #    把 location.search 换成空串 = 退回那一版的等价形态，verify 必须变红。
+    ("I16", "删掉 index.html 的 ?frame= 查询参数实现（退回『frame 硬编码 login』）",
+     "docs/index.html", "r", 'location.search|||""', "退回项复现"),
 ]
 
 BLIND_PATCH = {
