@@ -1,4 +1,4 @@
-# tools/inject.py @ win  (rc=0)
+# inject @ win  (rc=0)
 [OK] 原件必须全绿 rc=0
 [ OK ] I01 删除主原型 index.html -> 被抓到（5 条 FAIL）  [FAIL] [AC1] index.html 真实现查询参数切换（location.search + frames/f_ 相对路径） index.html 0 字节 ｜ loca
 [ OK ] I02 删除页面清单 frames.md -> 被抓到（1 条 FAIL）  [FAIL] [交付物] 页面清单（含页面编号）（docs/frames.md） 存在=False 字节=0（阈值 2000）
@@ -15,5 +15,6 @@
 [ OK ] I13 把报错态帧截成 200 字节（空壳帧，名字在但打不开） -> 被抓到（2 条 FAIL）  [FAIL] [AC1] 每一帧都是真画板而非空壳（逐个断言 ≥8000 字节） 最小帧 ('tpl_error', 200) ｜ 低于阈值 ['tpl_error']
 [ OK ] I14 把 index.html 的点击链目标改成不存在的帧（死链接） -> 被抓到（2 条 FAIL）  [FAIL] [AC1] 点击链的每个跳转目标都真存在（逐段核对 goFrame 目标） 跳转目标 ['avatar_menu', 'main_salesman_x', 'nav_
 [ OK ] I15 删除一帧 + 让 _deliver_frames 恒报全在（复合：证明有第二条独立路径） -> 被抓到（2 条 FAIL）  [FAIL] [AC1] 目录内 .html 实文件数 = 16（不经 helper 的第二条路径） os.listdir 实数 15 个 .html ｜ helper 报 16 
+[ OK ] I16 删掉 index.html 的 ?frame= 查询参数实现（退回『frame 硬编码 login』） -> 被抓到（1 条 FAIL）  [FAIL] [AC1] index.html 真实现查询参数切换（location.search + frames/f_ 相对路径） index.html 14101 字节 ｜ 
 [ OK ] 交付树只读校验（注入全程不得改动交付树）差异=0 []
-INJECT SUMMARY  抓到 15/15，未抓 0，失效 0
+INJECT SUMMARY  抓到 16/16，未抓 0，失效 0

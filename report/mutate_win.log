@@ -1,4 +1,4 @@
-# tools/mutate.py @ win  (rc=0)
+# mutate @ win  (rc=0)
 [OK] 原件必须全绿 rc=0
 [ OK ] M1 员工导航删一项（会员） -> 被抓到 ['SUMMARY 50/53 PASS']
 [ OK ] M2 业务员导航混入员工独有项（房态） -> 被抓到 ['SUMMARY 52/53 PASS']
