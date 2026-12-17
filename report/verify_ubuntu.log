@@ -1,11 +1,20 @@
 ------------------------------------------------------------------------------
+【灰度线框】16 帧 + index 的真实文件只用黑白灰（状态靠灰阶深浅/线型/图标）
+------------------------------------------------------------------------------
+[PASS] [范围] 16 帧 + index 的全部 #hex 色值均为灰阶（R=G=B），彩色值 0 处 逐文件核对 17/17 个文件 ｜ #hex 色值合计 1887 个 ｜ 含彩色值的文件 无 ｜ 缺文件 无
+[PASS] [范围] 不出现 rgb()/hsl() 等其它颜色写法（颜色只有 #hex 灰阶一种） 命中 rgb()/hsl() 的文件 无（须为空）
+[PASS] [范围] 反证-彩色 #2563eb 必须被判为彩色、灰阶 #333333 必须判为灰 彩色样例 .btn{background:#2563eb} → ['#2563eb']；灰阶样例 .btn{background:#333333} → []
+[PASS] [范围] 状态区分靠线型与图标而非色相（fail 实线 / locked 虚线 / 空态虚线框 / 报错实线框 / 图标 ▲ ◷ →） fail 边框含 solid=True ｜ locked 边框含 dashed=True ｜ 空态框 dashed=True ｜ 报错框 solid=True ｜ 图标 ▲=True ◷=True →=True
+[PASS] [范围] 16 张画板截图 + 4 帧点击流 + GIF 逐像素为灰阶（R=G=B，最大通道差=0） 逐个读像素 17 个文件（png 16 + gif 1）｜ 最大通道差>0 的文件 无 ｜ 实测最大 0
+
+------------------------------------------------------------------------------
 【交付可打性】逐帧 HTML 是否真在包内、点击链是否真能跳
 ------------------------------------------------------------------------------
 [PASS] [AC1] 16 帧独立 HTML 全部在交付包内（逐帧点名，缺一即红） 包内帧数 16/16 ｜ 缺失 无 ｜ 目录 docs/frames/
 [PASS] [AC1] 目录内 .html 实文件数 = 16（不经 helper 的第二条路径） os.listdir 实数 16 个 .html ｜ helper 报 16 个 ｜ 期望 16
-[PASS] [AC1] 每一帧都是真画板而非空壳（逐个断言 ≥8000 字节） 最小帧 ('login', 15607) ｜ 低于阈值 无
+[PASS] [AC1] 每一帧都是真画板而非空壳（逐个断言 ≥8000 字节） 最小帧 ('login', 16176) ｜ 低于阈值 无
 [PASS] [AC1] 每帧自带 <title> 与自身帧名锚点（不是同文件复制 16 份） 16 帧逐个核对 ｜ 不合规 无
-[PASS] [AC1] index.html 真实现查询参数切换（location.search + frames/f_ 相对路径） index.html 14114 字节 ｜ location.search=True ｜ frames/f_=True
+[PASS] [AC1] index.html 真实现查询参数切换（location.search + frames/f_ 相对路径） index.html 14677 字节 ｜ location.search=True ｜ frames/f_=True
 [PASS] [AC1] 点击链的每个跳转目标都真存在（逐段核对 goFrame 目标） 跳转目标 ['avatar_menu', 'main_salesman', 'nav_collapsed', 'main_employee'] ｜ 指向不存在的帧 无
 [PASS] [AC1] 四段点击链齐全：登录→主框架、头像→菜单、切角色、折叠导航 四段目标 ['main_employee', 'avatar_menu', 'main_salesman', 'nav_collapsed'] ｜ 缺 无
 [PASS] [AC1] 画板索引下拉含全部 16 帧（异常页/三态可从 index.html 直达） 下拉选项 16 个 ｜ 与 16 帧集合相等=True
@@ -49,16 +58,16 @@
 [PASS] [AC4] 反证-人名改用「示例」前缀不算合规、站点改用「（虚构）」后缀也不算 人名「示例张三」带（虚构）后缀=False（须 False）｜ 站点「空间一号站（虚构）」带示例前缀=False（须 False）
 [PASS] [AC4] 渲染层出现的人名/站点全部合规（两条独立路径之路径二） 页面取到人名 2 个 ['张三（虚构）', '李四（虚构）']、不合规 0；站点 3 个 ['示例空间一号站', '示例空间三号站', '示例空间二号站']、不合规 0
 
-[PASS] [交付物] 静态 HTML 原型（docs/index.html） 存在=True 字节=15607（阈值 10000）
+[PASS] [交付物] 静态 HTML 原型（docs/index.html） 存在=True 字节=16176（阈值 10000）
 [PASS] [交付物] 页面清单（含页面编号）（docs/frames.md） 存在=True 字节=3491（阈值 2000）
 [PASS] [交付物] 交互说明 Markdown（docs/INTERACTION.md） 存在=True 字节=4029（阈值 1500）
-[PASS] [交付物] 403 异常页截图（docs/shots/10_e403.png） 存在=True 字节=42077（阈值 1000）
-[PASS] [交付物] 404 异常页截图（docs/shots/11_e404.png） 存在=True 字节=40136（阈值 1000）
-[PASS] [交付物] 500 异常页截图（docs/shots/12_e500.png） 存在=True 字节=39192（阈值 1000）
-[PASS] [交付物] 网络断开异常页截图（docs/shots/13_offline.png） 存在=True 字节=45231（阈值 1000）
-[PASS] [交付物] 表格空态截图（docs/shots/14_tpl_empty.png） 存在=True 字节=41693（阈值 1000）
-[PASS] [交付物] 骨架屏截图（docs/shots/15_tpl_skeleton.png） 存在=True 字节=36253（阈值 1000）
-[PASS] [交付物] 接口报错态截图（docs/shots/16_tpl_error.png） 存在=True 字节=45134（阈值 1000）
+[PASS] [交付物] 403 异常页截图（docs/shots/10_e403.png） 存在=True 字节=39802（阈值 1000）
+[PASS] [交付物] 404 异常页截图（docs/shots/11_e404.png） 存在=True 字节=38238（阈值 1000）
+[PASS] [交付物] 500 异常页截图（docs/shots/12_e500.png） 存在=True 字节=37262（阈值 1000）
+[PASS] [交付物] 网络断开异常页截图（docs/shots/13_offline.png） 存在=True 字节=42734（阈值 1000）
+[PASS] [交付物] 表格空态截图（docs/shots/14_tpl_empty.png） 存在=True 字节=39141（阈值 1000）
+[PASS] [交付物] 骨架屏截图（docs/shots/15_tpl_skeleton.png） 存在=True 字节=34226（阈值 1000）
+[PASS] [交付物] 接口报错态截图（docs/shots/16_tpl_error.png） 存在=True 字节=40413（阈值 1000）
 
 
-SUMMARY 53/53 PASS
+SUMMARY 58/58 PASS
