@@ -60,13 +60,13 @@
 
 [PASS] [交付物] 静态 HTML 原型（docs/index.html） 存在=True 字节=16176（阈值 10000）
 [PASS] [交付物] 页面清单（含页面编号）（docs/frames.md） 存在=True 字节=3491（阈值 2000）
-[PASS] [交付物] 交互说明 Markdown（docs/INTERACTION.md） 存在=True 字节=4029（阈值 1500）
+[PASS] [交付物] 交互说明 Markdown（docs/INTERACTION.md） 存在=True 字节=5342（阈值 1500）
 [PASS] [交付物] 403 异常页截图（docs/shots/10_e403.png） 存在=True 字节=39802（阈值 1000）
 [PASS] [交付物] 404 异常页截图（docs/shots/11_e404.png） 存在=True 字节=38238（阈值 1000）
 [PASS] [交付物] 500 异常页截图（docs/shots/12_e500.png） 存在=True 字节=37262（阈值 1000）
 [PASS] [交付物] 网络断开异常页截图（docs/shots/13_offline.png） 存在=True 字节=42734（阈值 1000）
 [PASS] [交付物] 表格空态截图（docs/shots/14_tpl_empty.png） 存在=True 字节=39141（阈值 1000）
-[PASS] [交付物] 骨架屏截图（docs/shots/15_tpl_skeleton.png） 存在=True 字节=34226（阈值 1000）
+[PASS] [交付物] 骨架屏截图（docs/shots/15_tpl_skeleton.png） 存在=True 字节=34255（阈值 1000）
 [PASS] [交付物] 接口报错态截图（docs/shots/16_tpl_error.png） 存在=True 字节=40413（阈值 1000）
 
 
