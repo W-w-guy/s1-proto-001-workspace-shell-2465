@@ -1,0 +1,28 @@
+[ OK ] shot 01_login.png                 edge 36421 bytes
+[ OK ] shot 02_login_error.png           edge 39983 bytes
+[ OK ] shot 03_login_locked.png          edge 41142 bytes
+[ OK ] shot 04_main_employee.png         edge 51088 bytes
+[ OK ] shot 05_main_salesman.png         edge 48345 bytes
+[ OK ] shot 06_avatar_menu.png           edge 55931 bytes
+[ OK ] shot 07_avatar_single.png         edge 57059 bytes
+[ OK ] shot 08_expired.png               edge 54955 bytes
+[ OK ] shot 09_nav_collapsed.png         edge 44202 bytes
+[ OK ] shot 10_e403.png                  edge 39802 bytes
+[ OK ] shot 11_e404.png                  edge 38238 bytes
+[ OK ] shot 12_e500.png                  edge 37262 bytes
+[ OK ] shot 13_offline.png               edge 42734 bytes
+[ OK ] shot 14_tpl_empty.png             edge 39141 bytes
+[ OK ] shot 15_tpl_skeleton.png          edge 34255 bytes
+[ OK ] shot 16_tpl_error.png             edge 40413 bytes
+SHOTS 16/16 成功
+CLICKFLOW 4/4 步成功
+  [ OK ] s1_login         入口=['账号密码登录', '企业微信扫码']（须 2 个）｜ 验证码=True ｜ 帧=index.html
+  [ OK ] s2_main          点登录后 URL=frames/f_main_employee.html（须 frames/f_main_employee.html）｜ 导航 9 项 ['会员', 'SOP', '商机', '知识', '线索', '招商', '报价', '房态', '业绩']
+  [ OK ] s3_switch        点头像后 URL=frames/f_avatar_menu.html（须 f_avatar_menu.html）｜ 切换项存在=True
+  [ OK ] s4_nav_changed   切换后 URL=frames/f_main_salesman.html ｜ 导航 6 项 ['线索', '招商', '商机', '报价', '业绩', '会员'] ｜ 减少 ['SOP', '房态', '知识']（须 6 项、减 3 项）
+[ OK ] clickflow gif 4 frames 54170 bytes
+WROTE docs/index.html 16176 bytes
+WROTE docs/shell_expected.csv 887 bytes
+WROTE docs/coverage.csv 405 bytes
+WROTE docs/shell_spec.md 8904 bytes
+examples=16 categories=5
