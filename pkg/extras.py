@@ -59,7 +59,7 @@ def _clickflow(index, outdir):
     out = []
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(headless=True)
+            b = p.chromium.launch(headless=True, args=["--disable-lcd-text", "--force-color-profile=srgb"])
             pg = b.new_page(viewport={"width": 1440, "height": 900})
             pg.goto("file:///" + rootdir + "/index.html")
             pg.wait_for_timeout(250)
@@ -253,6 +253,22 @@ def write_extras(docs):
           "16 张画板截图由 Edge / Chromium 无头渲染生成：", "", "```",
           "msedge --headless --screenshot=shots/01_login.png --window-size=1440,900 file:///.../docs/_frames/f_login.html",
           "```", "",
-          "AC1 点击流 4 帧由 Playwright 驱动 Chromium 真点击后逐步截取，不是绘制的示意图。", ""]
+          "AC1 点击流 4 帧由 Playwright 驱动 Chromium 真点击后逐步截取，不是绘制的示意图。", "",
+          "## 八、灰度线框（中保真，不做品牌视觉）", "",
+          "16 帧画板与 index.html 的样式**只用黑白灰**：全部 #hex 色值满足 R=G=B，",
+          "不出现任何色相（无蓝/红/绿等强调色）。状态不靠颜色区分，改用下述三种手段：", "",
+          "| 状态 | 区分手段（不用色相） | 位置 |", "| --- | --- | --- |",
+          "| 登录失败提示 | 实线边框 + 灰底 + 图标 ▲ | `.alert.fail` |",
+          "| 登录锁定提示 | 虚线边框 + 浅灰底 + 图标 ◷ | `.alert.locked` |",
+          "| 表格空态 | 虚线框 + 插画占位（◇） | `.empty-box` |",
+          "| 接口报错态 | 实线框 + 左粗边 + 错误编号加粗 | `.err-box` / `.ecode-sm` |",
+          "| 未读角标 / 主按钮 / 头像按钮 | 深灰底 + 白字（靠灰阶深浅） | `.badge` / `.btn.primary` / `.av` |",
+          "| 角色切换项 | 加粗 + 图标 → | `.mi.sw` |", "",
+          "可复核（两条互不依赖的路径）：", "",
+          "1. 读源码：`python tools/verify.py 2>&1 | grep 灰阶` —— 逐个文件校验 16 帧 + index 的",
+          "   #hex 色值，彩色值须为 0 处（逐文件点名，含彩色值的文件须为空）；",
+          "2. 读像素：同一条断言读 `docs/shots/*.png` 与 `docs/shots/17_clickflow.gif` 的真实像素，",
+          "   R/G/B 三通道最大差须为 0。截图由 `--disable-lcd-text`",
+          "   渲染，避免次像素抗锯齿引入的彩色边缘。", ""]
     T.write_text(os.path.join(docs, "INTERACTION.md"), I)
     return [index]

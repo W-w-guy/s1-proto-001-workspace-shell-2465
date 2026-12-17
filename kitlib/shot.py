@@ -44,7 +44,9 @@ def shoot(html_path, png_path, w=1440, h=1100, timeout=90):
         return False, "UNAVAILABLE: 本机无 Chromium/Edge，无法真截图（不允许用绘图冒充）"
     url = "file:///" + os.path.abspath(html_path).replace("\\", "/")
     args = [exe, "--headless", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
-            "--force-device-scale-factor=1", "--window-size=%d,%d" % (w, h),
+            "--force-device-scale-factor=1",
+            "--disable-lcd-text", "--force-color-profile=srgb",
+            "--window-size=%d,%d" % (w, h),
             "--screenshot=" + os.path.abspath(png_path), url]
     try:
         r = subprocess.run(args, capture_output=True, text=True, timeout=timeout,

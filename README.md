@@ -6,9 +6,9 @@
 
 ```
 python tools/gen.py             # 重新生成 docs/ 下全部交付物
-python tools/verify.py          # 逐条断言 AC（53 条），任何一条失败即非零退出
+python tools/verify.py          # 逐条断言 AC（58 条），任何一条失败即非零退出
 python -m pytest tests -q       # 用例逐条比对 CSV 期望值
-python tools/mutate.py          # 变异测试：改坏引擎 14 处，每处都必须让 verify 变红
+python tools/mutate.py          # 变异测试：改坏引擎 16 处，每处都必须让 verify 变红
 python tools/build_docs.py      # 由实跑结果重生成 README / DATA_PROVENANCE / ACCEPTANCE
 python tools/make_zip.py        # 打包 + SHA256SUMS
 ```
@@ -34,14 +34,15 @@ python tools/make_zip.py        # 打包 + SHA256SUMS
 | `docs/shell_expected.csv` | CSV 期望值（16 帧 × 7 列，供买家核对画板清单） |
 | `docs/coverage.csv` | 按 AC 分组的画板覆盖对照表 |
 | `docs/shell_spec.md` | 逐帧明细（路由/角色/按钮/错误标识/归属 AC） |
-| `tools/verify.py` | AC 断言器（53 条，非零退出可接 CI） |
-| `tools/mutate.py` | 变异测试（14 处） |
+| `tools/verify.py` | AC 断言器（58 条，非零退出可接 CI） |
+| `tools/mutate.py` | 变异测试（16 处） |
 | `tools/pii_scan.py` | PII 扫描（手机 / 邮箱 / 身份证 / 银行卡） |
 | `report/` | 本次双平台实跑日志（打包时快照，不参与校验和） |
 
 ## 口径说明
 
 - 画板尺寸 1440×900，中保真灰度线框，不做品牌视觉。
+- 画板全部只用黑白灰线框样式（#hex 色值 R=G=B，无彩色）：状态区分靠灰阶深浅、线型（实线/虚线/左边框粗线）与图标（⚠ / ⏱ / ⇄），不做品牌视觉。
 - 登录页两种入口：账号密码登录、企业微信扫码登录；含图形验证码与错误提示。
 - 登录失败累计 5 次锁定 15 分钟：第 4 次失败提示剩余次数，第 5 次失败转为锁定提示（显示 15 分钟）。
 - 左侧一级导航 9 项（员工角色，名称与工单逐字一致）：会员、SOP、商机、知识、线索、招商、报价、房态、业绩。

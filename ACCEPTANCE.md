@@ -15,9 +15,9 @@
 ```
 [PASS] [AC1] 16 帧独立 HTML 全部在交付包内（逐帧点名，缺一即红） 包内帧数 16/16 ｜ 缺失 无 ｜ 目录 docs/frames/
 [PASS] [AC1] 目录内 .html 实文件数 = 16（不经 helper 的第二条路径） os.listdir 实数 16 个 .html ｜ helper 报 16 个 ｜ 期望 16
-[PASS] [AC1] 每一帧都是真画板而非空壳（逐个断言 ≥8000 字节） 最小帧 ('login', 15607) ｜ 低于阈值 无
+[PASS] [AC1] 每一帧都是真画板而非空壳（逐个断言 ≥8000 字节） 最小帧 ('login', 16176) ｜ 低于阈值 无
 [PASS] [AC1] 每帧自带 <title> 与自身帧名锚点（不是同文件复制 16 份） 16 帧逐个核对 ｜ 不合规 无
-[PASS] [AC1] index.html 真实现查询参数切换（location.search + frames/f_ 相对路径） index.html 14114 字节 ｜ location.search=True ｜ frames/f_=True
+[PASS] [AC1] index.html 真实现查询参数切换（location.search + frames/f_ 相对路径） index.html 14677 字节 ｜ location.search=True ｜ frames/f_=True
 [PASS] [AC1] 点击链的每个跳转目标都真存在（逐段核对 goFrame 目标） 跳转目标 ['avatar_menu', 'main_salesman', 'nav_collapsed', 'main_employee'] ｜ 指向不存在的帧 无
 [PASS] [AC1] 四段点击链齐全：登录→主框架、头像→菜单、切角色、折叠导航 四段目标 ['main_employee', 'avatar_menu', 'main_salesman', 'nav_collapsed'] ｜ 缺 无
 [PASS] [AC1] 画板索引下拉含全部 16 帧（异常页/三态可从 index.html 直达） 下拉选项 16 个 ｜ 与 16 帧集合相等=True
@@ -100,5 +100,5 @@
 ## 汇总
 
 ```
-SUMMARY 53/53 PASS
+SUMMARY 58/58 PASS
 ```

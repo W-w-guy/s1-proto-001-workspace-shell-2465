@@ -52,7 +52,13 @@ INJECTIONS = [
     #    把 location.search 换成空串 = 退回那一版的等价形态，verify 必须变红。
     ("I16", "删掉 index.html 的 ?frame= 查询参数实现（退回『frame 硬编码 login』）",
      "docs/index.html", "r", 'location.search|||""', "退回项复现"),
+    # ── 退回意见（第 2 轮）：中保真灰度线框，不做品牌视觉 ──
+    #    把一帧的灰阶色值改回退回意见点名的品牌蓝 #2563eb，CSS 灰阶断言必须变红。
+    ("I17", "把 f_main_employee.html 的头像按钮改回品牌蓝 #2563eb（灰度要求被破坏）",
+     "docs/frames/f_main_employee.html", "r",
+     ".av{background:#333333|||.av{background:#2563eb", "彩色强调"),
 ]
+
 
 BLIND_PATCH = {
     "BLIND_NAV": ('def _nav_items(html):\n    """只从 <ul class="nav" id="navList"> ... </ul> 里取导航项。"""',

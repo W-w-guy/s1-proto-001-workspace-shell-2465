@@ -87,6 +87,126 @@ def _click_targets(index_html):
     return re.findall(r"goFrame\('([a-z0-9_]+)'\)", index_html)
 
 
+
+# ════════ 灰度线框（退回意见：中保真灰度线框、不做品牌视觉） ════════
+# 退回意见原话：画板用了深海军蓝底色加蓝色、红色强调，「请把 16 帧改成只用
+# 黑白灰的线框样式（状态区分用灰阶深浅、线型或图标）」。
+# 断言同时覆盖两端：① 交付包里 16 帧 + index 的真实 CSS/内联色值全部 R=G=B；
+# ② 截图 PNG / GIF 逐像素三通道最大差为 0（另一条独立路径：读像素而不是读源码）。
+GRAY_HEX = re.compile(r"#([0-9a-fA-F]{3,8})\b")
+
+
+def _non_gray(text):
+    """逐个 #hex 色值判定 R/G/B 是否全相等；返回 (彩色值列表, 色值总数)。"""
+    bad, total = [], 0
+    for h in GRAY_HEX.findall(text):
+        total += 1
+        if len(h) in (3, 4):
+            a, b, c = h[0], h[1], h[2]
+        elif len(h) in (6, 8):
+            a, b, c = h[0:2], h[2:4], h[4:6]
+        else:
+            bad.append("#" + h)
+            continue
+        if not (a.lower() == b.lower() == c.lower()):
+            bad.append("#" + h)
+    return sorted(set(bad)), total
+
+
+def _max_chroma(path):
+    """读真实像素：R/G/B 三通道两两差的最大值（0 = 纯灰阶）。"""
+    from PIL import Image, ImageChops
+    im = Image.open(path)
+    out = 0
+    for i in range(getattr(im, "n_frames", 1) or 1):
+        if i:
+            im.seek(i)
+        rgb = im.convert("RGB")
+        r, g, b = rgb.split()
+        out = max(out,
+                  ImageChops.difference(r, g).getextrema()[1],
+                  ImageChops.difference(g, b).getextrema()[1])
+    return out
+
+
+def proto_grayscale():
+    print("-" * 78)
+    print("【灰度线框】16 帧 + index 的真实文件只用黑白灰（状态靠灰阶深浅/线型/图标）")
+    print("-" * 78)
+    got = _deliver_frames()
+    pairs = [("index", os.path.join(ROOT, "docs", "index.html"))]
+    pairs += [(f, got.get(f, "")) for f in P.FRAMES]
+
+    bad_frames, hex_total, missing, other_syntax = {}, 0, [], []
+    for name, fp in pairs:
+        if not fp or not os.path.exists(fp):
+            missing.append(name)
+            continue
+        t = open(fp, encoding="utf-8").read()
+        bad, tot = _non_gray(t)
+        hex_total += tot
+        if bad:
+            bad_frames[name] = bad
+        if re.search(r"\b(rgba?|hsla?)\s*\(", t):
+            other_syntax.append(name)
+
+    K.check("[范围] 16 帧 + index 的全部 #hex 色值均为灰阶（R=G=B），彩色值 0 处",
+            (not bad_frames) and (not missing),
+            "逐文件核对 %d/%d 个文件 ｜ #hex 色值合计 %d 个 ｜ 含彩色值的文件 %s ｜ 缺文件 %s"
+            % (len(pairs) - len(missing), len(pairs), hex_total,
+               {k: v[:4] for k, v in bad_frames.items()} or "无", missing or "无"))
+
+    K.check("[范围] 不出现 rgb()/hsl() 等其它颜色写法（颜色只有 #hex 灰阶一种）",
+            not other_syntax,
+            "命中 rgb()/hsl() 的文件 %s（须为空）" % (other_syntax or "无"))
+
+    # ★ 反证：把彩色值写进样式必须被判为彩色 —— 否则正则写错会恒判 0 命中（假绿）
+    sb_col, _ = _non_gray(".btn{background:#2563eb}")
+    sb_gray, _ = _non_gray(".btn{background:#333333}")
+    K.check("[范围] 反证-彩色 #2563eb 必须被判为彩色、灰阶 #333333 必须判为灰",
+            sb_col == ["#2563eb"] and sb_gray == [],
+            "彩色样例 .btn{background:#2563eb} → %s；灰阶样例 .btn{background:#333333} → %s"
+            % (sb_col, sb_gray))
+
+    # 状态区分不靠色相：fail 实线 / locked 虚线 / 各带图标；切换项带 ⇄ 图标；报错框实线、空态框虚线
+    css = "\n".join(open(fp, encoding="utf-8").read() for n, fp in pairs
+                    if fp and os.path.exists(fp))
+    def _rule(sel):
+        m = re.search(re.escape(sel) + r"\{([^}]*)\}", css)
+        return m.group(1) if m else ""
+    fail_b, lock_b = _rule(".alert.fail"), _rule(".alert.locked")
+    emp_b, err_b = _rule(".empty-box"), _rule(".err-box")
+    ic1, ic2, ic3 = ('content:"▲ "' in css), ('content:"◷ "' in css), ('content:"→ "' in css)
+    K.check("[范围] 状态区分靠线型与图标而非色相（fail 实线 / locked 虚线 / 空态虚线框 / 报错实线框 / 图标 ▲ ◷ →）",
+            ("solid" in fail_b and "dashed" in lock_b and "dashed" in emp_b
+             and "solid" in err_b and ic1 and ic2 and ic3),
+            "fail 边框含 solid=%s ｜ locked 边框含 dashed=%s ｜ 空态框 dashed=%s ｜ 报错框 solid=%s ｜ 图标 ▲=%s ◷=%s →=%s"
+            % ("solid" in fail_b, "dashed" in lock_b, "dashed" in emp_b,
+               "solid" in err_b, ic1, ic2, ic3))
+
+    # ★ 第二条独立路径：读截图真实像素（不是读 CSS 源码）
+    shots = os.path.join(ROOT, "docs", "shots")
+    pngs = sorted(os.path.join(shots, f) for f in os.listdir(shots)
+                  if f.lower().endswith(".png")) if os.path.isdir(shots) else []
+    gif = os.path.join(shots, "17_clickflow.gif")
+    try:
+        from PIL import Image  # noqa: F401
+        chroma = {os.path.basename(x): _max_chroma(x) for x in pngs}
+        if os.path.exists(gif):
+            chroma["17_clickflow.gif"] = _max_chroma(gif)
+        over = {k: v for k, v in chroma.items() if v > 0}
+        K.check("[范围] 16 张画板截图 + 4 帧点击流 + GIF 逐像素为灰阶（R=G=B，最大通道差=0）",
+                bool(chroma) and not over,
+                "逐个读像素 %d 个文件（png %d + gif 1）｜ 最大通道差>0 的文件 %s ｜ 实测最大 %s"
+                % (len(chroma), len(pngs), over or "无",
+                   max(chroma.values()) if chroma else "无"))
+    except ImportError:
+        K.check("[范围] 16 张画板截图 + GIF 逐像素为灰阶（R=G=B）", False,
+                "缺 Pillow，像素级灰阶未真跑（不得当作通过）")
+    print("")
+
+
+
 def proto_deliverable():
     print("-" * 78)
     print("【交付可打性】逐帧 HTML 是否真在包内、点击链是否真能跳")
@@ -158,6 +278,7 @@ def proto_deliverable():
 
 
 def main():
+    proto_grayscale()
     proto_deliverable()
     h = {f: _html(f) for f in P.FRAMES}
     h_emp, h_sal = h["main_employee"], h["main_salesman"]

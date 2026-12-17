@@ -25,6 +25,7 @@
  "fiction": "3 个人名统一带「（虚构）」后缀：张三（虚构）/ 李四（虚构）/ 王五（虚构）；3 个站点名统一带「示例」前缀：示例空间一号站 / 示例空间二号站 / 示例空间三号站。全部手写虚构常量，不含真实企业与个人信息，交付物中不出现客户名称。",
  "rules": [
   "画板尺寸 1440×900，中保真灰度线框，不做品牌视觉。",
+  "画板全部只用黑白灰线框样式（#hex 色值 R=G=B，无彩色）：状态区分靠灰阶深浅、线型（实线/虚线/左边框粗线）与图标（⚠ / ⏱ / ⇄），不做品牌视觉。",
   "登录页两种入口：账号密码登录、企业微信扫码登录；含图形验证码与错误提示。",
   "登录失败累计 5 次锁定 15 分钟：第 4 次失败提示剩余次数，第 5 次失败转为锁定提示（显示 15 分钟）。",
   "左侧一级导航 9 项（员工角色，名称与工单逐字一致）：会员、SOP、商机、知识、线索、招商、报价、房态、业绩。",
@@ -354,6 +355,18 @@
    "pkg/page.py",
    "        L.append('<button class=\"btn primary\" data-guide=\"%s\">%s</button>'\n                 % (H.esc(E.TPL_EMPTY[\"guide\"]), H.esc(E.TPL_EMPTY[\"guide\"])))",
    "        L.append('<button class=\"btn primary\" data-guide=\"%s\">%s</button>'\n                 % (H.esc(E.TPL_EMPTY[\"guide\"]), H.esc(E.TPL_EMPTY[\"guide\"])))\n        L.append('<button class=\"btn\" data-action=\"重试\">重试</button>')"
+  ],
+  [
+   "M15 头像按钮改回品牌蓝 #2563eb（退回意见原形态：彩色强调）",
+   "pkg/page.py",
+   ".av{background:#333333;color:#ffffff;border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer}",
+   ".av{background:#2563eb;color:#ffffff;border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer}"
+  ],
+  [
+   "M16 锁定提示边框改回实线（状态不再靠线型区分）",
+   "pkg/page.py",
+   ".alert.locked{background:#f2f2f2;border:1px dashed #444444;border-left:4px dashed #444444;color:#222222}",
+   ".alert.locked{background:#f2f2f2;border:1px solid #444444;border-left:4px solid #444444;color:#222222}"
   ]
  ],
  "acs": [

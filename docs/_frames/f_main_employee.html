@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工作台外壳原型 主框架·员工角色：左侧 9 项一级导航 + 顶栏 4 项</title>
+<style>
+
+*{box-sizing:border-box} body{margin:0;background:#0f172a;color:#e2e8f0;
+font:14px/1.6 -apple-system,"Segoe UI","Noto Sans CJK SC",sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:20px 24px 48px}
+h1{font-size:20px;margin:0 0 4px} .sub{color:#94a3b8;font-size:12px;margin-bottom:16px}
+.grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px}
+.card-h{font-weight:600;font-size:13px;border-bottom:1px solid #334155;padding-bottom:6px;margin-bottom:8px}
+.card.on{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb55}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:12px}
+dt{color:#94a3b8} dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.bad{color:#f87171;font-weight:600} .ok{color:#34d399}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th,.tbl td{border-bottom:1px solid #334155;padding:6px 8px;text-align:left}
+.tbl th{color:#94a3b8;font-weight:500;background:#16213b}
+.tbl tr.hot td{background:#7f1d1d55} .tbl tbody tr{cursor:pointer}
+.legend{list-style:none;display:flex;gap:14px;padding:0;margin:6px 0;font-size:12px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.s1{background:#dc2626}.s2{background:#f59e0b}.s3{background:#22d3ee}.s4{background:#34d399}
+.chart .axis{stroke:#334155} .chart .line{fill:none;stroke:#60a5fa;stroke-width:2}
+.chart .dot{fill:#60a5fa} .chart .dot-hot{fill:#ef4444} .chart .mk{fill:#f87171;font-size:11px}
+.sec{margin-top:22px} .sec h2{font-size:15px;margin:0 0 8px;padding-left:8px;border-left:3px solid #2563eb}
+.empty{padding:48px;text-align:center;color:#94a3b8;border:1px dashed #475569;border-radius:10px}
+.load{height:6px;background:#1e293b;border-radius:3px;overflow:hidden;margin:60px auto;width:280px}
+.load i{display:block;height:100%;width:40%;background:#2563eb;animation:m 1s infinite}
+@keyframes m{0%{margin-left:-40%}100%{margin-left:100%}}
+.err{padding:28px;border:1px solid #7f1d1d;background:#450a0a;border-radius:10px}
+.btn{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;font-size:12px}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}
+.modal .box{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:20px;width:420px}
+input,select,textarea{width:100%;background:#0f172a;border:1px solid #334155;color:#e2e8f0;
+border-radius:6px;padding:7px;font-size:12px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.tag{background:#334155;border-radius:999px;padding:3px 10px;font-size:11px}
+
+.wrap-login{min-height:100vh;display:flex;align-items:center;justify-content:center}
+.login-box{width:380px;background:#1e293b;border:1px solid #334155;border-radius:12px;padding:26px}
+.brand{font-size:20px;font-weight:600;margin-bottom:4px}
+.login-box label{display:block;margin-top:12px;font-size:12px;color:#94a3b8}
+.login-box input{width:100%;margin-top:4px}
+.cap-row{display:flex;gap:8px;align-items:center}
+.cap-row input{flex:1}
+.cap{background:#0f172a;border:1px solid #475569;border-radius:6px;padding:7px 12px;
+letter-spacing:4px;font-family:monospace;color:#93c5fd}
+.tabs{display:flex;gap:6px;margin:14px 0 4px;border-bottom:1px solid #334155;padding-bottom:8px}
+.tab{background:transparent;border:0;color:#94a3b8;padding:6px 10px;cursor:pointer;font-size:13px}
+.tab.on{color:#fff;border-bottom:2px solid #2563eb}
+.qr{width:150px;height:150px;margin:18px auto;border:1px dashed #475569;border-radius:8px;
+display:flex;align-items:center;justify-content:center;color:#64748b;font-size:12px}
+.alert{margin-top:12px;padding:9px 12px;border-radius:8px;font-size:12px}
+.alert.fail{background:#7f1d1d55;border:1px solid #b91c1c;color:#fca5a5}
+.alert.locked{background:#78350f55;border:1px solid #b45309;color:#fdba74}
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+.shell:has(.side.collapsed){grid-template-columns:64px 1fr}
+.side{background:#1e293b;border-right:1px solid #334155}
+.side.collapsed .tx,.side.collapsed .site{display:none}
+.side-head{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid #334155}
+.fold{background:transparent;border:1px solid #475569;color:#cbd5e1;border-radius:6px;
+width:26px;height:26px;cursor:pointer}
+.site{font-size:12px;color:#9fb3c8}
+.nav{list-style:none;margin:0;padding:8px}
+.nav-i{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;
+font-size:13px;color:#cbd5e1;cursor:pointer}
+.nav-i:hover{background:#25314a}
+.nav-i .ic{font-size:11px;color:#64748b}
+.main{display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid #334155;
+background:#16213b}
+.tb-i{font-size:12px;color:#cbd5e1;position:relative}
+.tb-i select,.tb-i input{width:auto;min-width:120px;padding:5px 8px}
+.bell .badge{background:#dc2626;color:#fff;border-radius:999px;font-size:10px;
+padding:1px 6px;margin-left:3px}
+.tb-i:last-child{margin-left:auto}
+.av{background:#2563eb;color:#fff;border-radius:999px;padding:5px 12px;font-size:12px;cursor:pointer}
+.menu{position:absolute;right:0;top:32px;background:#1e293b;border:1px solid #334155;
+border-radius:8px;min-width:190px;padding:6px;z-index:9}
+.mi{padding:8px 10px;border-radius:6px;font-size:12px;cursor:pointer}
+.mi:hover{background:#25314a}
+.mi.disabled{color:#64748b;cursor:default}
+.mi.disabled:hover{background:transparent}
+.mi.sw{color:#93c5fd}
+.content{padding:18px}
+.page-h{font-size:16px;margin:0 0 4px}
+.errpage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+padding:60px 20px;text-align:center}
+.ecode{font-size:56px;font-weight:700;color:#334155;line-height:1.1;font-family:monospace}
+.etitle{font-size:16px;margin:8px 0 6px}
+.eact{margin-top:18px}
+.tpl{padding:18px}
+.tbl-h{font-size:14px;font-weight:600;margin-bottom:12px}
+.sk-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:8px}
+.sk-row i{display:block;height:12px;background:#334155;border-radius:3px;animation:p 1.2s infinite}
+@keyframes p{0%,100%{opacity:.45}50%{opacity:.9}}
+.sk-note{text-align:center;color:#94a3b8;font-size:12px;margin-top:10px}
+.empty-box,.err-box{border:1px dashed #475569;border-radius:10px;padding:44px;text-align:center}
+.illo{font-size:12px;color:#64748b;margin-bottom:14px}
+.ecode-sm{font-family:monospace;color:#fca5a5;font-size:12px;margin:6px 0}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center}
+.mbox{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:22px;width:380px;text-align:center}
+.mtitle{font-size:15px;margin-bottom:8px}
+.mact{margin-top:16px}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th,.tbl td{border-bottom:1px solid #334155;padding:7px 9px;text-align:left}
+.tbl th{color:#94a3b8;font-weight:500;background:#16213b}
+.btn{background:#2563eb;color:#fff;border:0;border-radius:8px;padding:8px 16px;
+cursor:pointer;font-size:12px}
+.btn.primary{background:#2563eb}
+.btn.ghost{background:#475569}
+
+</style></head>
+<body>
+<div class="shell" data-frame="main_employee">
+<nav class="side" id="sideNav" data-role="员工" data-collapsed="0">
+<div class="side-head">
+<button class="fold" id="btnFold" title="折叠/展开">≡</button>
+<span class="site" data-site="示例空间一号站">示例空间一号站</span>
+</div>
+<ul class="nav" id="navList">
+<li class="nav-i" data-nav-item="会员"><i class="ic">▤</i><span class="tx">会员</span></li>
+<li class="nav-i" data-nav-item="SOP"><i class="ic">▤</i><span class="tx">SOP</span></li>
+<li class="nav-i" data-nav-item="商机"><i class="ic">▤</i><span class="tx">商机</span></li>
+<li class="nav-i" data-nav-item="知识"><i class="ic">▤</i><span class="tx">知识</span></li>
+<li class="nav-i" data-nav-item="线索"><i class="ic">▤</i><span class="tx">线索</span></li>
+<li class="nav-i" data-nav-item="招商"><i class="ic">▤</i><span class="tx">招商</span></li>
+<li class="nav-i" data-nav-item="报价"><i class="ic">▤</i><span class="tx">报价</span></li>
+<li class="nav-i" data-nav-item="房态"><i class="ic">▤</i><span class="tx">房态</span></li>
+<li class="nav-i" data-nav-item="业绩"><i class="ic">▤</i><span class="tx">业绩</span></li>
+</ul>
+</nav>
+<div class="main">
+<header class="top" id="topBar">
+<div class="tb-i" data-topbar-item="站点切换"><select id="siteSel">
+<option data-site="示例空间一号站">示例空间一号站</option>
+<option data-site="示例空间二号站">示例空间二号站</option>
+<option data-site="示例空间三号站">示例空间三号站</option>
+</select></div>
+<div class="tb-i" data-topbar-item="全局搜索"><input id="gsearch" placeholder="搜索会员、SOP、商机…"></div>
+<div class="tb-i bell" data-topbar-item="消息铃铛" id="bell">🔔<b class="badge" data-unread="3">3</b></div>
+<div class="tb-i" data-topbar-item="头像菜单" id="avatar">
+<span class="av" data-person="张三（虚构）">张三（虚构）</span>
+</div>
+</header>
+<div class="content">
+<h2 class="page-h">会员列表</h2>
+<div class="sub">共 25 家企业（虚构）· 每页 20 条</div>
+<table class="tbl" id="tblDemo">
+<thead><tr><th>企业名称</th><th>行业</th><th>等级</th><th>负责员工</th></tr></thead>
+<tbody>
+<tr><td>示例科技有限公司</td><td>信息技术</td><td>核心</td><td>张三（虚构）</td></tr>
+<tr><td>示例生物医药有限公司</td><td>生物医药</td><td>成长</td><td>李四（虚构）</td></tr>
+<tr><td>示例物流服务有限公司</td><td>现代物流</td><td>基础</td><td>王五（虚构）</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<script>window.__DATA__ = {"frame": "main_employee", "role": "员工", "account": "张三（虚构）", "switchable": true, "navByRole": {"员工": ["会员", "SOP", "商机", "知识", "线索", "招商", "报价", "房态", "业绩"], "业务员": ["线索", "招商", "商机", "报价", "业绩", "会员"]}, "navAll": ["会员", "SOP", "商机", "知识", "线索", "招商", "报价", "房态", "业绩"], "topbar": ["站点切换", "全局搜索", "消息铃铛", "头像菜单"], "unread": 3, "sites": ["示例空间一号站", "示例空间二号站", "示例空间三号站"], "people": ["张三（虚构）", "李四（虚构）", "王五（虚构）"]};</script>
+<script>
+
+// 登录入口切换
+document.querySelectorAll('#loginTabs .tab').forEach(function(t){
+  t.addEventListener('click',function(){
+    document.querySelectorAll('#loginTabs .tab').forEach(function(x){x.classList.remove('on');});
+    t.classList.add('on');
+    var name=t.getAttribute('data-panel');
+    document.querySelectorAll('.panel[data-panel-name]').forEach(function(p){
+      p.style.display = (p.getAttribute('data-panel-name')===name)?'':'none';
+    });
+    document.body.setAttribute('data-login-panel', name);
+  });
+});
+
+// 角色切换（只在双角色账号出现入口）
+function bindSwitch(){
+  var sw=document.getElementById('menuSwitch');
+  if(sw && !sw.__b){
+    sw.__b=1;
+    sw.addEventListener('click',function(){
+      var to=sw.getAttribute('data-switch-to');
+      document.body.setAttribute('data-switched-to', to);
+      var nav=document.getElementById('sideNav');
+      if(nav){ nav.setAttribute('data-role', to); }
+      // 按新角色重建导航项
+      var ul=document.getElementById('navList');
+      if(ul && window.__DATA__ && window.__DATA__.navByRole){
+        var items=window.__DATA__.navByRole[to] || [];
+        ul.innerHTML=items.map(function(x){
+          return '<li class="nav-i" data-nav-item="'+x+'"><i class="ic">▤</i><span class="tx">'+x+'</span></li>';
+        }).join('');
+        document.body.setAttribute('data-nav-count', String(items.length));
+        document.body.setAttribute('data-nav-items', items.join(','));
+      }
+    });
+  }
+}
+
+// 导航折叠
+var fold=document.getElementById('btnFold');
+if(fold){ fold.addEventListener('click',function(){
+  var nav=document.getElementById('sideNav');
+  if(!nav) return;
+  var c=nav.getAttribute('data-collapsed')==='1';
+  nav.setAttribute('data-collapsed', c?'0':'1');
+  nav.classList.toggle('collapsed');
+  document.body.setAttribute('data-collapsed', c?'0':'1');
+});}
+
+// 登录按钮
+var bl=document.getElementById('btnLogin');
+if(bl){ bl.addEventListener('click',function(){
+  var m=document.getElementById('loginMsg');
+  if(m){ document.body.setAttribute('data-login-state', m.getAttribute('data-login-state')); }
+});}
+
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',bindSwitch);}else{bindSwitch();}
+
+</script>
+</body></html>
